@@ -1,41 +1,40 @@
 /**
- * Search algorithms (Session 4). Implemented in #6.
+ * Search algorithms (Session 4).
  */
 import type { Comparator } from '../types';
 
 /**
- * Returns every item matching `predicate`, scanning the array once.
+ * Returns all items for which `predicate` returns true.
  *
- * Time complexity: O(n), where n is the array length.
+ * The input is traversed once from left to right and is never modified.
+ * Time complexity: O(n), where n is the number of items.
+ * Space complexity: O(k), where k is the number of matching items.
  */
 export function linearSearch<T>(
   items: readonly T[],
   predicate: (item: T) => boolean,
 ): T[] {
-  const result: T[] = [];
+  const matches: T[] = [];
 
   for (const item of items) {
-    if (predicate(item)) {
-      result.push(item);
-    }
+    if (predicate(item)) matches.push(item);
   }
 
-  return result;
+  return matches;
 }
 
 /**
- * Returns the index of `target` in `sortedItems`, or -1.
+ * Finds the index of `target` in an already sorted array.
  *
- * Precondition: the array must already be sorted using the same
- * comparator passed to this function.
+ * The array must be sorted in the same order defined by `compare`.
+ * If several items compare equal to the target, any matching index may be
+ * returned. Returns -1 when the target is not present.
  *
- * Time complexity: O(log n), where n is the array length.
+ * Time complexity: O(log n); space complexity: O(1).
  *
- * Example: sort the product list before searching by id:
- *
- * const compareById = (a: Product, b: Product) => a.id - b.id;
- * const sortedProducts = mergeSort(products, compareById);
- * const index = binarySearch(sortedProducts, products[0], compareById);
+ * @example
+ * const compareNumbers = (a: number, b: number) => a - b;
+ * binarySearch([1, 3, 5, 7], 5, compareNumbers); // 2
  */
 export function binarySearch<T>(
   sortedItems: readonly T[],
@@ -46,19 +45,12 @@ export function binarySearch<T>(
   let right = sortedItems.length - 1;
 
   while (left <= right) {
-    const middle = Math.floor((left + right) / 2);
+    const middle = left + Math.floor((right - left) / 2);
+    const order = compare(sortedItems[middle], target);
 
-    const comparison = compare(sortedItems[middle], target);
-
-    if (comparison === 0) {
-      return middle;
-    }
-
-    if (comparison < 0) {
-      left = middle + 1;
-    } else {
-      right = middle - 1;
-    }
+    if (order === 0) return middle;
+    if (order < 0) left = middle + 1;
+    else right = middle - 1;
   }
 
   return -1;
