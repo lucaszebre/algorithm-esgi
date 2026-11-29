@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 
 import { h } from '../src/framework/vdom.ts';
 import { diff, patch } from '../src/algorithms/diff.ts';
-import { render } from '../src/framework/renderer.ts';
-import { installFakeDom, toHTML } from './fakeDom.ts';
+import { mount, render } from '../src/framework/renderer.ts';
+import { FakeElement, installFakeDom, toHTML } from './fakeDom.ts';
 
 describe('diff', () => {
   it('detects text and element replacements', () => {
@@ -99,19 +99,12 @@ describe('patch', () => {
   it('mount patches the existing root for a nested update', () => {
     const uninstall = installFakeDom();
     try {
-      const { mount } = awaitlessRenderer();
-      const container = new (globalThis as unknown as { FakeElement: new (tag: string) => Element }).FakeElement('main');
-      mount(h('div', null, h('p', null, 'A')), container);
+      const container = new FakeElement('main');
+      mount(h('div', null, h('p', null, 'A')), container as unknown as Element);
       const root = container.childNodes[0];
-      mount(h('div', null, h('p', null, 'B')), container);
+      mount(h('div', null, h('p', null, 'B')), container as unknown as Element);
       assert.equal(container.childNodes[0], root);
       assert.equal(toHTML(container), '<main><div><p>B</p></div></main>');
     } finally { uninstall(); }
   });
 });
-
-// Kept as a small indirection so the mount test shares the installed fake DOM.
-function awaitlessRenderer(): { mount: typeof import('../src/framework/renderer.ts').mount } {
-  return rendererModule;
-}
-import * as rendererModule from '../src/framework/renderer.ts';
