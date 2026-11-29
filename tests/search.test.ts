@@ -1,3 +1,4 @@
+
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -5,7 +6,10 @@ import { binarySearch, linearSearch } from '../src/algorithms/search.ts';
 
 describe('linearSearch', () => {
   it('returns every matching value', () => {
-    assert.deepEqual(linearSearch([1, 2, 3, 4, 5, 6], (n) => n % 2 === 0), [2, 4, 6]);
+    assert.deepEqual(
+      linearSearch([1, 2, 3, 4, 5, 6], (n) => n % 2 === 0),
+      [2, 4, 6],
+    );
   });
 
   it('returns an empty array when nothing matches', () => {
@@ -32,7 +36,9 @@ describe('linearSearch', () => {
   it('does not modify the input array', () => {
     const input = [3, 1, 2];
     const before = [...input];
+
     linearSearch(input, (value) => value > 1);
+
     assert.deepEqual(input, before);
   });
 });
@@ -72,6 +78,7 @@ describe('binarySearch', () => {
   it('works with objects and a key comparator', () => {
     const products = [{ id: 1 }, { id: 3 }, { id: 5 }, { id: 7 }];
     const index = binarySearch(products, { id: 5 }, (a, b) => a.id - b.id);
+
     assert.equal(index, 2);
     assert.equal(products[index], products[2]);
   });
@@ -79,6 +86,7 @@ describe('binarySearch', () => {
   it('returns an index containing the target when duplicates exist', () => {
     const values = [1, 2, 2, 2, 3];
     const index = binarySearch(values, 2, compareNumbers);
+
     assert.notEqual(index, -1);
     assert.equal(values[index], 2);
   });
