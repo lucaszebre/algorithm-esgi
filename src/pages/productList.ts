@@ -37,36 +37,78 @@ function selectOption(value: string, label: string, selected: boolean): VNode {
   return h('option', { value, selected }, label);
 }
 
-/** Escapes text before placing it in a DOM text/HTML context. */
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (char) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[char] as string);
+/** Renders product data with DOM APIs so catalogue values are never parsed as HTML. */
+function renderProducts(body: HTMLTableSectionElement, visible: readonly Product[]): void {
+  const rows = visible.map((product) => {
+    const row = document.createElement('tr');
+    const nameCell = document.createElement('td');
+    const link = document.createElement('a');
+    link.href = `/product/${product.id}`;
+    link.textContent = product.name;
+    nameCell.append(link);
+
+    const categoryCell = document.createElement('td');
+    categoryCell.textContent = product.category;
+
+    const priceCell = document.createElement('td');
+    priceCell.textContent = formatPrice(product.price);
+
+    const stockCell = document.createElement('td');
+    stockCell.textContent = formatStock(product.stock);
+    if (product.stock === 0) stockCell.classList.add('out-of-stock');
+
+    const ratingCell = document.createElement('td');
+    const stars = document.createElement('span');
+    stars.className = 'stars';
+    stars.setAttribute('aria-label', `${product.rating} out of 5`);
+    stars.textContent = formatStars(product.rating);
+    ratingCell.append(stars, document.createTextNode(` ${product.rating}/5`));
+
+    row.append(nameCell, categoryCell, priceCell, stockCell, ratingCell);
+    return row;
+  });
+
+  body.replaceChildren(...rows);
 }
 
+/** Finds the page root associated with the control that triggered an update. */
+function pageRoot(event: Event): HTMLElement | null {
+  return (event.currentTarget as HTMLElement | null)?.closest<HTMLElement>('.product-list') ?? null;
+}
+
+/**
+ * Builds the product catalogue page with interactive search and sorting controls.
+ *
+ * Linear search supports partial, case-insensitive matches. Binary search
+ * deliberately supports exact, case-insensitive product-name matches.
+ * Search and sort timings measure their respective operations only.
+ */
 export function productListPage(): VNode {
   let query = '';
   let searchAlgorithm: SearchAlgorithm = 'linear';
   let sortAlgorithm: SortAlgorithm = 'merge';
   let sortField: SortField = 'name';
 
-  const initialSortStart = performance.now();
-  const initialSorted = mergeSort(products, compareBy('name'));
-  const initialSortDuration = performance.now() - initialSortStart;
-  const initialSearchStart = performance.now();
-  const initialVisible = [...initialSorted];
-  const initialSearchDuration = performance.now() - initialSearchStart;
+  // Binary search always operates on a name-sorted index, independently of the
+  // currently selected display sort. Prepare it outside the timed search.
+  const byName = mergeSort(products, (a, b) =>
+    a.name.toLocaleLowerCase().localeCompare(b.name.toLocaleLowerCase()),
+  );
+  const namesByName = byName.map((product) => product.name.toLocaleLowerCase());
 
-  const updateResults = (): void => {
-    const root = document.querySelector<HTMLElement>('.product-list');
+  const initialSortStart = performance.now();
+  const initialVisible = mergeSort(products, compareBy('name'));
+  const initialSortDuration = performance.now() - initialSortStart;
+
+  const updateResults = (root: HTMLElement | null): void => {
     if (!root) return;
 
     const sortStart = performance.now();
     const sorted = sorters[sortAlgorithm](products, compareBy(sortField));
     const sortDuration = performance.now() - sortStart;
 
-    const searchStart = performance.now();
     const normalized = query.trim().toLocaleLowerCase();
+    const searchStart = performance.now();
     let visible: Product[];
 
     if (!normalized) {
@@ -76,31 +118,17 @@ export function productListPage(): VNode {
         product.name.toLocaleLowerCase().includes(normalized),
       );
     } else {
-      // Binary search needs the same ordering for sorting and comparison.
-      const byName = mergeSort(products, (a, b) =>
-        a.name.toLocaleLowerCase().localeCompare(b.name.toLocaleLowerCase()),
-      );
       const index = binarySearch(
-        byName,
-        { ...products[0], name: query.trim() },
-        (a, b) => a.name.toLocaleLowerCase().localeCompare(b.name.toLocaleLowerCase()),
+        namesByName,
+        normalized,
+        (a, b) => a.localeCompare(b),
       );
       visible = index < 0 ? [] : [byName[index]];
     }
     const searchDuration = performance.now() - searchStart;
 
-    const body = root.querySelector('tbody');
-    if (body) {
-      body.innerHTML = visible.map((product) => `
-        <tr>
-          <td><a href="/product/${product.id}">${escapeHtml(product.name)}</a></td>
-          <td>${escapeHtml(product.category)}</td>
-          <td>${formatPrice(product.price)}</td>
-          <td class="${product.stock === 0 ? 'out-of-stock' : ''}">${escapeHtml(formatStock(product.stock))}</td>
-          <td><span class="stars" aria-label="${product.rating} out of 5">${formatStars(product.rating)}</span> ${product.rating}/5</td>
-        </tr>
-      `).join('');
-    }
+    const body = root.querySelector<HTMLTableSectionElement>('tbody');
+    if (body) renderProducts(body, visible);
 
     const count = root.querySelector<HTMLElement>('.results-count');
     if (count) count.textContent = `${visible.length} product${visible.length === 1 ? '' : 's'} found`;
@@ -109,18 +137,18 @@ export function productListPage(): VNode {
     if (empty) empty.hidden = visible.length > 0;
 
     const searchTime = root.querySelector<HTMLElement>('#search-time');
-    if (searchTime) searchTime.textContent = `Search time: ${searchDuration.toFixed(4)} ms (${searchAlgorithm})`;
+    if (searchTime) {
+      searchTime.textContent = `Search time: ${searchDuration.toFixed(4)} ms (${searchAlgorithm})`;
+    }
     const sortTime = root.querySelector<HTMLElement>('#sort-time');
-    if (sortTime) sortTime.textContent = `Sort time: ${sortDuration.toFixed(4)} ms (${sortAlgorithm})`;
+    if (sortTime) {
+      sortTime.textContent = `Sort time: ${sortDuration.toFixed(4)} ms (${sortAlgorithm})`;
+    }
   };
 
   const onSearchInput = (event: Event): void => {
-    query = (event.target as HTMLInputElement).value;
-    updateResults();
-  };
-  const onSearchChange = (event: Event): void => {
-    query = (event.target as HTMLInputElement).value;
-    updateResults();
+    query = (event.currentTarget as HTMLInputElement).value;
+    updateResults(pageRoot(event));
   };
 
   return h('section', { class: 'product-list' },
@@ -136,7 +164,6 @@ export function productListPage(): VNode {
           placeholder: 'Enter a product name…',
           value: query,
           onInput: onSearchInput,
-          onChange: onSearchChange,
         }),
       ),
       h('div', { class: 'control' },
@@ -144,8 +171,8 @@ export function productListPage(): VNode {
         h('select', {
           id: 'search-algorithm',
           onChange: (event: Event) => {
-            searchAlgorithm = (event.target as HTMLSelectElement).value as SearchAlgorithm;
-            updateResults();
+            searchAlgorithm = (event.currentTarget as HTMLSelectElement).value as SearchAlgorithm;
+            updateResults(pageRoot(event));
           },
         },
           selectOption('linear', 'Linear search', true),
@@ -157,8 +184,8 @@ export function productListPage(): VNode {
         h('select', {
           id: 'sort-algorithm',
           onChange: (event: Event) => {
-            sortAlgorithm = (event.target as HTMLSelectElement).value as SortAlgorithm;
-            updateResults();
+            sortAlgorithm = (event.currentTarget as HTMLSelectElement).value as SortAlgorithm;
+            updateResults(pageRoot(event));
           },
         },
           selectOption('insertion', 'Insertion sort', false),
@@ -171,15 +198,15 @@ export function productListPage(): VNode {
         h('select', {
           id: 'sort-field',
           onChange: (event: Event) => {
-            sortField = (event.target as HTMLSelectElement).value as SortField;
-            updateResults();
+            sortField = (event.currentTarget as HTMLSelectElement).value as SortField;
+            updateResults(pageRoot(event));
           },
         }, fields.map((field) => selectOption(field.value, field.label, field.value === 'name'))),
       ),
     ),
 
     h('div', { class: 'algorithm-times', 'aria-live': 'polite' },
-      h('p', { id: 'search-time' }, `Search time: ${initialSearchDuration.toFixed(4)} ms (linear)`),
+      h('p', { id: 'search-time' }, 'Search time: 0.0000 ms (linear)'),
       h('p', { id: 'sort-time' }, `Sort time: ${initialSortDuration.toFixed(4)} ms (merge)`),
     ),
     h('p', { class: 'muted results-count' }, `${initialVisible.length} products found`),
