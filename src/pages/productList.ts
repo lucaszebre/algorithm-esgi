@@ -50,6 +50,13 @@ export function productListPage(): VNode {
   let sortAlgorithm: SortAlgorithm = 'merge';
   let sortField: SortField = 'name';
 
+  const initialSortStart = performance.now();
+  const initialSorted = mergeSort(products, compareBy('name'));
+  const initialSortDuration = performance.now() - initialSortStart;
+  const initialSearchStart = performance.now();
+  const initialVisible = [...initialSorted];
+  const initialSearchDuration = performance.now() - initialSearchStart;
+
   const updateResults = (): void => {
     const root = document.querySelector<HTMLElement>('.product-list');
     if (!root) return;
@@ -172,10 +179,10 @@ export function productListPage(): VNode {
     ),
 
     h('div', { class: 'algorithm-times', 'aria-live': 'polite' },
-      h('p', { id: 'search-time' }, 'Search time: —'),
-      h('p', { id: 'sort-time' }, 'Sort time: —'),
+      h('p', { id: 'search-time' }, `Search time: ${initialSearchDuration.toFixed(4)} ms (linear)`),
+      h('p', { id: 'sort-time' }, `Sort time: ${initialSortDuration.toFixed(4)} ms (merge)`),
     ),
-    h('p', { class: 'muted results-count' }, `${products.length} products found`),
+    h('p', { class: 'muted results-count' }, `${initialVisible.length} products found`),
     h('div', { class: 'table-wrap' },
       h('table', { class: 'products-table' },
         h('thead', null,
@@ -188,7 +195,7 @@ export function productListPage(): VNode {
           ),
         ),
         h('tbody', null,
-          products.map((product) => h('tr', { key: product.id },
+          initialVisible.map((product) => h('tr', { key: product.id },
             h('td', null, h('a', { href: `/product/${product.id}` }, product.name)),
             h('td', null, product.category),
             h('td', null, formatPrice(product.price)),
