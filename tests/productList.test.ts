@@ -56,7 +56,12 @@ describe('productListPage', () => {
 
   it('documents the result count and benchmark outputs', () => {
     const nodes = elements(productListPage());
-    assert.ok(nodes.some((node) => node.props.class === 'results-count'));
+    assert.ok(
+      nodes.some((node) =>
+        String(node.props.class ?? '').split(/\s+/).includes('results-count'),
+      ),
+      'the result count should have the results-count class',
+    );
     assert.ok(nodes.some((node) => node.props.id === 'search-time'));
     assert.ok(nodes.some((node) => node.props.id === 'sort-time'));
   });
