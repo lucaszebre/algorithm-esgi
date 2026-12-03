@@ -9,7 +9,7 @@
  */
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { Stack, back, canGoBack, historyStack, match, navigate, startRouter } from '../src/router/stackRouter.ts';
+import { Stack, back, canGoBack, historyStack, match, navigate, replace, startRouter } from '../src/router/stackRouter.ts';
 import type { Route, RouteMatch } from '../src/types/index.ts';
 import { type FakeBrowser, flush, installFakeBrowser } from './fakeBrowser.ts';
 
@@ -194,6 +194,61 @@ describe('router', () => {
       back();
       assert.deepEqual(historyStack(), ['/']);
       assert.equal(renders.length, 1);
+    });
+  });
+
+  describe('replace', () => {
+    beforeEach(() => start('/'));
+
+    it('changes the URL of the page on screen without a new entry or a render', () => {
+      navigate('/products');
+      const rendersBefore = renders.length;
+      replace('/products?q=desk');
+      replace('/products?q=desk&page=2');
+
+      assert.deepEqual(historyStack(), ['/', '/products?q=desk&page=2']);
+      assert.deepEqual(browser.entries(), ['/', '/products?q=desk&page=2']);
+      assert.equal(browser.cursor(), 1);
+      assert.equal(renders.length, rendersBefore);
+    });
+
+    it('is restored by back() and by the browser back button', async () => {
+      navigate('/products');
+      replace('/products?cat=Books');
+      navigate('/product/12');
+
+      back();
+      assert.equal(onScreen(), '/products /products?cat=Books');
+      await flush();
+      assert.deepEqual(browser.entries().slice(0, browser.cursor() + 1), ['/', '/products?cat=Books']);
+
+      navigate('/product/12');
+      await browser.pressBack();
+      assert.equal(onScreen(), '/products /products?cat=Books');
+      assert.deepEqual(historyStack(), ['/', '/products?cat=Books']);
+    });
+
+    it('updates a page that is not in the browser history yet', async () => {
+      navigate('/product/1');
+      back(); // the browser is still going back…
+      navigate('/products');
+      replace('/products?page=3'); // …when the new page changes its URL
+      await flush();
+
+      assert.deepEqual(historyStack(), ['/', '/products?page=3']);
+      assert.deepEqual(browser.entries(), ['/', '/products?page=3']);
+      assert.equal(browser.cursor(), 1);
+    });
+
+    it('fixes the URL once the browser has finished going back', async () => {
+      navigate('/products');
+      navigate('/product/1');
+      back(); // the browser is still going back to /products…
+      replace('/products?cat=Home'); // …when the page changes its URL
+      await flush();
+
+      assert.deepEqual(historyStack(), ['/', '/products?cat=Home']);
+      assert.equal(browser.entries()[browser.cursor()], '/products?cat=Home');
     });
   });
 

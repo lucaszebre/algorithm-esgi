@@ -183,6 +183,29 @@ export function navigate(path: string): void {
 }
 
 /**
+ * Replaces the path of the page on screen, without rendering and without
+ * adding a history entry. Used by pages that keep their state in the query
+ * string (e.g. `/products?q=desk&page=2`): the URL follows every change, and
+ * coming back to the page with back() or the browser button restores it.
+ */
+export function replace(path: string): void {
+  const state = requireRouter();
+  if (path === state.stack.peek()) return;
+
+  state.stack.pop();
+  state.stack.push(path);
+  if (state.pendingPushes.length > 0) {
+    // The page on screen is not in the browser history yet: update the path
+    // that will be pushed once the browser has caught up.
+    state.pendingPushes[state.pendingPushes.length - 1] = path;
+  } else if (state.syncingTo === null) {
+    history.replaceState({ index: topIndex() } satisfies HistoryState, '', path);
+  }
+  // Otherwise the browser is still going back: a replaceState now would land
+  // on the wrong entry. onPopState fixes the URL once the browser has arrived.
+}
+
+/**
  * Pops the current page and renders the previous one.
  *
  * When the stack holds a single page (the user opened a link directly), there
@@ -241,6 +264,11 @@ function onPopState(event: PopStateEvent): void {
       const paths = state.pendingPushes;
       state.syncingTo = null;
       state.pendingPushes = [];
+      // The page may have changed its URL with replace() in the meantime.
+      const arrived = stack.toArray()[target - state.base];
+      if (arrived !== undefined && arrived !== path) {
+        history.replaceState({ index: target } satisfies HistoryState, '', arrived);
+      }
       paths.forEach((p, i) => {
         history.pushState({ index: target + 1 + i } satisfies HistoryState, '', p);
       });
