@@ -172,6 +172,23 @@ button.back:hover {
 .products-table tbody tr:hover { background: #f6f8fa; }
 .empty-results { padding: 18px; background: #f6f8fa; border-radius: 6px; }
 .empty-results[hidden] { display: none; }
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 16px 0;
+}
+.pagination[hidden] { display: none; }
+.pagination .page-button:disabled { cursor: default; opacity: .5; }
+.pagination .page-button.current {
+  opacity: 1;
+  background: #0969da;
+  border-color: #0969da;
+  color: #fff;
+  font-weight: 600;
+}
+.pagination .page-info { margin-left: 8px; }
 @media (max-width: 600px) {
   .algorithm-times { flex-direction: column; gap: 4px; }
   .products-table th, .products-table td { padding: 8px; }
