@@ -9,7 +9,7 @@
  */
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { Stack, back, canGoBack, historyStack, match, navigate, startRouter } from '../src/router/stackRouter.ts';
+import { Stack, back, canGoBack, historyStack, match, navigate, replace, startRouter } from '../src/router/stackRouter.ts';
 import type { Route, RouteMatch } from '../src/types/index.ts';
 import { type FakeBrowser, flush, installFakeBrowser } from './fakeBrowser.ts';
 
@@ -194,6 +194,52 @@ describe('router', () => {
       back();
       assert.deepEqual(historyStack(), ['/']);
       assert.equal(renders.length, 1);
+    });
+  });
+
+  describe('replace', () => {
+    beforeEach(() => start('/'));
+
+    it('changes the path on screen without adding an entry or rendering', () => {
+      navigate('/products');
+      replace('/products?page=2');
+      replace('/products?page=3');
+      assert.deepEqual(historyStack(), ['/', '/products?page=3']);
+      assert.deepEqual(browser.entries(), ['/', '/products?page=3']);
+      assert.equal(renders.length, 2, 'replace() does not render');
+    });
+
+    it('back() returns to the replaced path', async () => {
+      navigate('/products');
+      replace('/products?category=Books');
+      navigate('/product/11');
+      back();
+      await flush();
+      assert.equal(onScreen(), '/products /products?category=Books');
+      assert.equal(browser.entries()[browser.cursor()], '/products?category=Books');
+    });
+
+    it('waits for the browser when called while going back', async () => {
+      navigate('/products');
+      navigate('/product/2');
+      back(); // the browser has not moved yet
+      replace('/products?page=2');
+      assert.deepEqual(browser.entries(), ['/', '/products', '/product/2'], 'the wrong entry was not rewritten');
+      await flush();
+      assert.equal(browser.cursor(), 1);
+      assert.deepEqual(browser.entries().slice(0, 2), ['/', '/products?page=2']);
+      assert.deepEqual(historyStack(), ['/', '/products?page=2']);
+    });
+
+    it('rewrites a page that is not in the browser history yet', async () => {
+      navigate('/products');
+      navigate('/product/2');
+      back();
+      navigate('/product/3'); // pushed once the browser has gone back
+      replace('/product/3?tab=specs');
+      await flush();
+      assert.deepEqual(browser.entries(), ['/', '/products', '/product/3?tab=specs']);
+      assert.deepEqual(historyStack(), ['/', '/products', '/product/3?tab=specs']);
     });
   });
 

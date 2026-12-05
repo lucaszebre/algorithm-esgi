@@ -1,9 +1,15 @@
 /**
  * Entry point: registers the routes and starts the stack router, which
  * renders the matching page into #app on every navigation.
+ *
+ * Each navigation creates a new component instance (see framework/hooks.ts)
+ * so the page can use `useState` / `useEffect`. A state change re-renders
+ * only that instance: its new tree is diffed against the one on screen and
+ * the DOM is patched, without going through the router.
  */
 import { h } from './framework/vdom.ts';
 import { mount } from './framework/renderer.ts';
+import { createInstance, type Instance } from './framework/hooks.ts';
 import { startRouter } from './router/stackRouter.ts';
 import { homePage } from './pages/home.ts';
 import { productListPage } from './pages/productList.ts';
@@ -41,15 +47,32 @@ function errorPage(error: unknown): VNode {
   );
 }
 
+/** Query string of a router path: `/products?page=2#top` → `page=2`. */
+function queryOf(path: string): URLSearchParams {
+  const search = path.split('#')[0].split('?')[1] ?? '';
+  return new URLSearchParams(search);
+}
+
+/** The page on screen; unmounted (effect cleanups run) when the route changes. */
+let current: Instance | null = null;
+
 function renderPage(match: RouteMatch | null, path: string): void {
-  let content: VNode;
-  try {
-    content = match ? match.route.page(match.params) : notFoundPage(path);
-  } catch (error) {
-    console.error(error);
-    content = errorPage(error);
-  }
-  mount(layout(content), app);
+  current?.unmount();
+  const query = queryOf(path);
+
+  const view = (): VNode => {
+    let content: VNode;
+    try {
+      content = match ? match.route.page(match.params, query) : notFoundPage(path);
+    } catch (error) {
+      console.error(error);
+      content = errorPage(error);
+    }
+    return layout(content);
+  };
+
+  current = createInstance(view, (vnode) => mount(vnode, app));
+  current.update();
   window.scrollTo(0, 0);
 }
 
