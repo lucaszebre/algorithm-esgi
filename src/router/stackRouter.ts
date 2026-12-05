@@ -6,6 +6,7 @@
  *   navigate('/products')    push  →  ['/', '/products']
  *   navigate('/product/3')   push  →  ['/', '/products', '/product/3']
  *   back()                   pop   →  ['/', '/products']
+ *   replace('/products?page=2')  top  →  ['/', '/products?page=2']
  *
  * The top of the stack is always the page on screen. The browser history is
  * kept in sync: every entry we push stores its position in the stack
@@ -143,6 +144,11 @@ let router: {
    * wrong entry).
    */
   pendingPushes: string[];
+  /**
+   * Path given to `replace()` while the browser was still going back: written
+   * to the entry the browser lands on once it has arrived.
+   */
+  pendingReplace: string | null;
 } | null = null;
 
 function requireRouter() {
@@ -199,17 +205,42 @@ export function back(): void {
     renderTop();
   } else if (stack.size > 1) {
     stack.pop();
-    renderTop();
     // Keep the address bar in sync. The browser answers with a `popstate`
     // (one per call when back() is called several times in a row), which
     // onPopState ignores because the stack is already up to date.
+    // Set before rendering: the page may call replace() while it renders.
     state.syncingTo = topIndex();
     history.back();
+    renderTop();
   } else if (stack.peek() !== '/') {
     stack.pop();
     stack.push('/');
     history.replaceState({ index: topIndex() } satisfies HistoryState, '', '/');
     renderTop();
+  }
+}
+
+/**
+ * Replaces the path of the page on screen without adding a stack entry and
+ * without rendering: the page calls it to write its own state in the URL
+ * (e.g. `/products?category=Books&page=2`), so a reload or a later `back()`
+ * shows the same state, while typing in a search box does not fill the stack.
+ */
+export function replace(path: string): void {
+  const state = requireRouter();
+  const { stack } = state;
+  if (path === stack.peek()) return;
+
+  stack.pop();
+  stack.push(path);
+  if (state.pendingPushes.length > 0) {
+    // That page is not in the browser history yet: change what will be pushed.
+    state.pendingPushes[state.pendingPushes.length - 1] = path;
+  } else if (state.syncingTo !== null) {
+    // The browser has not reached that entry yet: rewrite it when it arrives.
+    state.pendingReplace = path;
+  } else {
+    history.replaceState({ index: topIndex() } satisfies HistoryState, '', path);
   }
 }
 
@@ -239,8 +270,12 @@ function onPopState(event: PopStateEvent): void {
     // right. Once it has arrived, add the pages navigated to in the meantime.
     if (target === state.syncingTo) {
       const paths = state.pendingPushes;
+      if (state.pendingReplace !== null) {
+        history.replaceState({ index: target } satisfies HistoryState, '', state.pendingReplace);
+      }
       state.syncingTo = null;
       state.pendingPushes = [];
+      state.pendingReplace = null;
       paths.forEach((p, i) => {
         history.pushState({ index: target + 1 + i } satisfies HistoryState, '', p);
       });
@@ -249,6 +284,7 @@ function onPopState(event: PopStateEvent): void {
   }
   state.syncingTo = null;
   state.pendingPushes = [];
+  state.pendingReplace = null;
 
   if (typeof target === 'number' && target < topIndex()) {
     // Back: pop down to the entry the browser moved to.
@@ -312,7 +348,7 @@ export function startRouter({ routes, render }: RouterOptions): () => void {
   // After a reload, `history.state` still holds the index we gave this entry.
   const previous = (history.state as HistoryState | null)?.index;
   const base = typeof previous === 'number' ? previous : 0;
-  router = { routes, render, stack, base, syncingTo: null, pendingPushes: [] };
+  router = { routes, render, stack, base, syncingTo: null, pendingPushes: [], pendingReplace: null };
 
   history.replaceState({ index: base } satisfies HistoryState, '');
   window.addEventListener('popstate', onPopState);
