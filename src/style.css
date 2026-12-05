@@ -176,3 +176,76 @@ button.back:hover {
   .algorithm-times { flex-direction: column; gap: 4px; }
   .products-table th, .products-table td { padding: 8px; }
 }
+
+/* Category filter (bonus) */
+.category-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 4px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid #d1d9e0;
+  border-radius: 999px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.chip:hover { background: #f6f8fa; }
+.chip[aria-pressed="true"] { background: #0969da; border-color: #0969da; color: #fff; }
+.chip-count { font-size: .8rem; opacity: .75; font-variant-numeric: tabular-nums; }
+
+/* Clickable column headers (bonus) */
+.products-table th { padding: 0; }
+.sort-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.sort-header:hover { background: #eaeef2; }
+.sort-arrow { color: #59636e; font-size: .75rem; }
+th[aria-sort="ascending"] .sort-arrow,
+th[aria-sort="descending"] .sort-arrow { color: #0969da; }
+.products-table td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Pagination (bonus) */
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 16px 0;
+}
+.page-button {
+  min-width: 40px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  background: #f6f8fa;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.page-button:hover:not([disabled]) { background: #eaeef2; }
+.page-button[aria-current="page"] { background: #0969da; border-color: #0969da; color: #fff; }
+.page-button[disabled] { opacity: .45; cursor: default; }
+.chip:focus-visible,
+.sort-header:focus-visible,
+.page-button:focus-visible { outline: 2px solid #0969da; outline-offset: 2px; }
+.category-links { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
+.category-links a.chip { text-decoration: none; }
