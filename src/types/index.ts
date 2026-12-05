@@ -68,8 +68,13 @@ export type Child = VNode | string | number | boolean | null | undefined | Child
 /** Dynamic segments of a route, e.g. `{ id: '42' }` for `/product/:id`. */
 export type RouteParams = Record<string, string>;
 
-/** A page is a function from route params to a virtual tree. */
-export type Page = (params: RouteParams) => VNode;
+/**
+ * A page is a function from route params (and the URL query string, for
+ * pages that keep their state in it) to a virtual tree. A page may call hooks
+ * (`useState`, `useEffect`): main.ts renders it inside a component instance.
+ * Pages that do not need the query simply ignore the second argument.
+ */
+export type Page = (params: RouteParams, query: URLSearchParams) => VNode;
 
 export interface Route {
   /** Pattern with `:name` placeholders, e.g. `/product/:id`. */
