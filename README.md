@@ -33,6 +33,20 @@ Work is tracked in issues on the [project board](https://github.com/users/lucasz
 | Diffing / Patching               | `src/algorithms/diff.ts`      | Session 3 (Recursion) |
 | Insertion / quick / merge sort   | `src/algorithms/sorting.ts`   | Session 5 (Sorting)   |
 | Linear / binary search           | `src/algorithms/search.ts`    | Session 4 (Search)    |
+| `useState` / `useEffect` hooks   | `src/framework/hooks.ts`      | Bonus                 |
+
+## Bonus
+
+All the bonus items of the assignment are done:
+
+- [x] Virtual DOM diffing / patching (`src/algorithms/diff.ts`, LCS on keyed children)
+- [x] Execution time shown for every sort and search (`#sort-time`, `#search-time`)
+- [x] Sorting by clicking a column header (click again to reverse, `aria-sort`)
+- [x] Pagination (10 products per page)
+- [x] Category filters (with the number of products in each)
+- [x] State kept in the URL query string: `/products?q=…&search=binary&sort=quick&by=price&dir=desc&category=Books&page=2`,
+      written with `replace()` so typing does not add history entries
+- [x] React-like hooks: `useState` and `useEffect` (`src/framework/hooks.ts`), used by the product list page
 
 ## Project structure
 
@@ -51,7 +65,9 @@ Work is tracked in issues on the [project board](https://github.com/users/lucasz
     │   └── diff.ts
     ├── framework/
     │   ├── vdom.ts
-    │   └── renderer.ts
+    │   ├── dom.ts
+    │   ├── renderer.ts
+    │   └── hooks.ts
     ├── router/stackRouter.ts
     └── pages/
         ├── home.ts
@@ -69,6 +85,9 @@ npx vite
 
 # Type check
 npx tsc --noEmit
+
+# Tests (node --test, with a fake DOM and a fake History API)
+npm test
 
 # Production build
 npx vite build

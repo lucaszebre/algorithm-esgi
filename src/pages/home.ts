@@ -11,6 +11,7 @@ const patterns: [name: string, session: string][] = [
   ['Virtual DOM and recursive renderer', 'Session 3: Recursion'],
   ['Linear and binary search', 'Session 4: Search'],
   ['Insertion, quick and merge sort', 'Session 5: Sorting'],
+  ['useState / useEffect hooks, state kept in the URL', 'Bonus'],
 ];
 
 /** Highest rated products first; ties keep catalogue order. */
@@ -42,6 +43,13 @@ export function homePage(): VNode {
       ),
     ),
 
-    h('p', { class: 'muted' }, `Categories: ${categories.join(', ')}.`),
+    h('h2', null, 'Browse by category'),
+    h('ul', { class: 'category-links' },
+      categories.map((category) =>
+        h('li', { key: category },
+          h('a', { href: `/products?category=${encodeURIComponent(category)}`, class: 'chip' }, category),
+        ),
+      ),
+    ),
   );
 }
